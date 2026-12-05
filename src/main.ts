@@ -4,8 +4,9 @@ import { getChangedFiles } from "./changed-files"
 import { parse } from "./parse"
 import { postCoverage } from "./post-coverage"
 import { postJUnitReports } from "./post-junit-reports"
+import { postCommitStatus, reportCheckRun } from "./report-to-github"
 
-async function run(): Promise<void> {
+export async function run(): Promise<void> {
   try {
     const token = core.getInput("github_token")
     const format = core.getInput("format")
@@ -59,8 +60,7 @@ async function run(): Promise<void> {
       await postJUnitReports(domain, repoOwner, repo, sha)
     }
 
-    octokit.rest.repos.createCommitStatus({
-      ...github.context.repo,
+    await postCommitStatus(octokit, github.context.repo, {
       sha,
       state: res.result.state,
       context: subdirectory ? `coverbot (${subdirectory})` : "coverbot",
@@ -68,40 +68,15 @@ async function run(): Promise<void> {
     })
 
     if (annotations.length > 0 || (relevantForPatch && relevantForPatch > 0)) {
-      const { data: checkRun } = await octokit.rest.checks.create({
-        ...github.context.repo,
-        status: "in_progress",
-        name: "coverbot",
-        head_sha: sha,
-      })
-
-      const chunkSize = 50
-
-      const annotationChunks = Array.from(new Array(Math.ceil(annotations.length / chunkSize)), (_, i) =>
-        annotations.slice(i * chunkSize, i * chunkSize + chunkSize)
-      )
-
-      for (const chunk of annotationChunks) {
-        octokit.rest.checks.update({
-          ...github.context.repo,
-          check_run_id: checkRun.id,
-          output: {
-            title: "coverbot coverage report",
-            summary: `Overall: ${res.result.message}`,
-            annotations: chunk,
-          },
-        })
-      }
-
-      octokit.rest.checks.update({
-        ...github.context.repo,
-        check_run_id: checkRun.id,
+      await reportCheckRun(octokit, github.context.repo, {
+        sha,
         conclusion: res.result.state,
+        summary: `Overall: ${res.result.message}`,
+        annotations,
       })
 
       if (relevantForPatch && relevantForPatch > 0) {
-        octokit.rest.repos.createCommitStatus({
-          ...github.context.repo,
+        await postCommitStatus(octokit, github.context.repo, {
           sha,
           state: Number(patchPercentage) >= Number(percentage) ? "success" : "failure",
           context: subdirectory ? `coverbot (${subdirectory} patch)` : "coverbot (patch)",
@@ -114,5 +89,3 @@ async function run(): Promise<void> {
     if (error instanceof Error) core.setFailed(error.message)
   }
 }
-
-run()

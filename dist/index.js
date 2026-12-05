@@ -36627,7 +36627,7 @@ const getChangedFiles = (octokit) => __awaiter(void 0, void 0, void 0, function*
         }
         const changedLines = patch.split("\n").filter(line => line.startsWith("+"));
         return Object.assign(Object.assign({}, (yield acc)), { [file.filename]: changedLines });
-    }), {});
+    }), Promise.resolve({}));
 });
 exports.getChangedFiles = getChangedFiles;
 
@@ -36682,12 +36682,14 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.run = run;
 const core = __importStar(__nccwpck_require__(7484));
 const github = __importStar(__nccwpck_require__(3228));
 const changed_files_1 = __nccwpck_require__(5901);
 const parse_1 = __nccwpck_require__(2828);
 const post_coverage_1 = __nccwpck_require__(9092);
 const post_junit_reports_1 = __nccwpck_require__(2622);
+const report_to_github_1 = __nccwpck_require__(8107);
 function run() {
     return __awaiter(this, void 0, void 0, function* () {
         var _a, _b, _c, _d;
@@ -36735,21 +36737,27 @@ function run() {
                 core.info("junit_folder input found: uploading JUnit files");
                 yield (0, post_junit_reports_1.postJUnitReports)(domain, repoOwner, repo, sha);
             }
-            octokit.rest.repos.createCommitStatus(Object.assign(Object.assign({}, github.context.repo), { sha, state: res.result.state, context: subdirectory ? `coverbot (${subdirectory})` : "coverbot", description: res.result.message }));
+            yield (0, report_to_github_1.postCommitStatus)(octokit, github.context.repo, {
+                sha,
+                state: res.result.state,
+                context: subdirectory ? `coverbot (${subdirectory})` : "coverbot",
+                description: res.result.message,
+            });
             if (annotations.length > 0 || (relevantForPatch && relevantForPatch > 0)) {
-                const { data: checkRun } = yield octokit.rest.checks.create(Object.assign(Object.assign({}, github.context.repo), { status: "in_progress", name: "coverbot", head_sha: sha }));
-                const chunkSize = 50;
-                const annotationChunks = Array.from(new Array(Math.ceil(annotations.length / chunkSize)), (_, i) => annotations.slice(i * chunkSize, i * chunkSize + chunkSize));
-                for (const chunk of annotationChunks) {
-                    octokit.rest.checks.update(Object.assign(Object.assign({}, github.context.repo), { check_run_id: checkRun.id, output: {
-                            title: "coverbot coverage report",
-                            summary: `Overall: ${res.result.message}`,
-                            annotations: chunk,
-                        } }));
-                }
-                octokit.rest.checks.update(Object.assign(Object.assign({}, github.context.repo), { check_run_id: checkRun.id, conclusion: res.result.state }));
+                yield (0, report_to_github_1.reportCheckRun)(octokit, github.context.repo, {
+                    sha,
+                    conclusion: res.result.state,
+                    summary: `Overall: ${res.result.message}`,
+                    annotations,
+                });
                 if (relevantForPatch && relevantForPatch > 0) {
-                    octokit.rest.repos.createCommitStatus(Object.assign(Object.assign({}, github.context.repo), { sha, state: Number(patchPercentage) >= Number(percentage) ? "success" : "failure", context: subdirectory ? `coverbot (${subdirectory} patch)` : "coverbot (patch)", description: `${coveredForPatch} lines covered out of ${relevantForPatch} (${patchPercentage}%)`, target_url: `https://${domain}/coverbot/coverage/${res.result.repository_id}/${sha}` }));
+                    yield (0, report_to_github_1.postCommitStatus)(octokit, github.context.repo, {
+                        sha,
+                        state: Number(patchPercentage) >= Number(percentage) ? "success" : "failure",
+                        context: subdirectory ? `coverbot (${subdirectory} patch)` : "coverbot (patch)",
+                        description: `${coveredForPatch} lines covered out of ${relevantForPatch} (${patchPercentage}%)`,
+                        target_url: `https://${domain}/coverbot/coverage/${res.result.repository_id}/${sha}`,
+                    });
                 }
             }
         }
@@ -36759,7 +36767,6 @@ function run() {
         }
     });
 }
-run();
 
 
 /***/ }),
@@ -36769,63 +36776,42 @@ run();
 
 "use strict";
 
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.parse = void 0;
-const core = __importStar(__nccwpck_require__(7484));
-const parse = (format, file, changedFiles, subdirectory) => {
+const elixir_1 = __nccwpck_require__(3316);
+const go_1 = __nccwpck_require__(701);
+const lcov_1 = __nccwpck_require__(5323);
+const ruby_1 = __nccwpck_require__(5175);
+const parse = (format, file, changedFiles, subdirectory) => __awaiter(void 0, void 0, void 0, function* () {
     let parseFunction;
     switch (format) {
         case "elixir":
-            parseFunction = (__nccwpck_require__(3316).parse);
+            parseFunction = elixir_1.parse;
             break;
         case "ruby":
-            parseFunction = (__nccwpck_require__(5175).parse);
+            parseFunction = ruby_1.parse;
             break;
         case "go":
-            parseFunction = (__nccwpck_require__(701).parse);
+            parseFunction = go_1.parse;
             break;
         case "lcov":
-            parseFunction = (__nccwpck_require__(5323).parse);
+            parseFunction = lcov_1.parse;
             break;
         default:
-            core.setFailed("Unsupported format: " + format);
-            return Promise.reject();
+            throw new Error(`Unsupported format: ${format}`);
     }
-    return parseFunction(file, changedFiles, subdirectory);
-};
+    // lcov returns nothing once it has failed the step itself
+    return (yield parseFunction(file, changedFiles, subdirectory));
+});
 exports.parse = parse;
 
 
@@ -37139,8 +37125,8 @@ const parse = (coverageFile, changedFiles, subdirectory) => __awaiter(void 0, vo
         return {
             covered: file.lines.hit + acc.covered,
             relevant: file.lines.found + acc.relevant,
-            coveredForPatch,
-            relevantForPatch,
+            coveredForPatch: coveredForPatch + acc.coveredForPatch,
+            relevantForPatch: relevantForPatch + acc.relevantForPatch,
             annotations: annotations.concat(acc.annotations),
             files: Object.assign(Object.assign({}, acc.files), { [fileName]: coveredLines }),
         };
@@ -37418,7 +37404,7 @@ const postJUnitReports = (domain, repoOwner, repo, sha) => __awaiter(void 0, voi
         if (stats.isFile() && path_1.default.extname(file) === ".xml") {
             core.info(`Uploading file ${file}`);
             try {
-                const res = axios_1.default.post(`https://${domain}/api/v1/coverbot/junit/${repoOwner}/${repo}/${sha}`, {
+                yield axios_1.default.post(`https://${domain}/api/v1/coverbot/junit/${repoOwner}/${repo}/${sha}`, {
                     junit_xml: fs_1.default.createReadStream(filePath),
                 }, {
                     headers,
@@ -37426,7 +37412,7 @@ const postJUnitReports = (domain, repoOwner, repo, sha) => __awaiter(void 0, voi
                 uploadedFilesNumber++;
                 core.info(`File ${file} uploaded successfully`);
             }
-            catch (error) {
+            catch (_a) {
                 core.error(`Error uploading file ${file}`);
             }
         }
@@ -37434,6 +37420,112 @@ const postJUnitReports = (domain, repoOwner, repo, sha) => __awaiter(void 0, voi
     core.info(`Uploaded ${uploadedFilesNumber} JUnit files`);
 });
 exports.postJUnitReports = postJUnitReports;
+
+
+/***/ }),
+
+/***/ 8107:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.reportCheckRun = exports.postCommitStatus = void 0;
+const core = __importStar(__nccwpck_require__(7484));
+// GitHub takes at most 50 annotations per check run request
+const CHUNK_SIZE = 50;
+const TITLE = "coverbot coverage report";
+const NOT_FOUND_RETRIES = 3;
+const postCommitStatus = (octokit, repo, status) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        yield octokit.rest.repos.createCommitStatus(Object.assign(Object.assign({}, repo), status));
+    }
+    catch (error) {
+        throw new Error(`Could not post the ${status.context} commit status: ${describeError(error)}`);
+    }
+});
+exports.postCommitStatus = postCommitStatus;
+// Created already completed, so a failed annotation update can only cost annotations,
+// never the conclusion. Updates go one at a time: GitHub appends each one's annotations.
+const reportCheckRun = (octokit_1, repo_1, _a, ...args_1) => __awaiter(void 0, [octokit_1, repo_1, _a, ...args_1], void 0, function* (octokit, repo, { sha, conclusion, summary, annotations }, backoff = 1000) {
+    const [first = [], ...rest] = chunk(annotations);
+    const { data: checkRun } = yield octokit.rest.checks.create(Object.assign(Object.assign({}, repo), { name: "coverbot", head_sha: sha, status: "completed", conclusion, output: { title: TITLE, summary, annotations: first } }));
+    for (const annotationsChunk of rest) {
+        try {
+            yield retryNotFound(() => __awaiter(void 0, void 0, void 0, function* () {
+                return octokit.rest.checks.update(Object.assign(Object.assign({}, repo), { check_run_id: checkRun.id, output: { title: TITLE, summary, annotations: annotationsChunk } }));
+            }), backoff);
+        }
+        catch (error) {
+            core.warning(`Could not add annotations to check run ${checkRun.id}: ${describeError(error)}`);
+            return;
+        }
+    }
+});
+exports.reportCheckRun = reportCheckRun;
+// GitHub may answer 404 for a check run it has only just created. That is the likely
+// cause of the 404s this retries, not a confirmed one. Anything else may already have
+// been applied, and a retry would append its annotations twice.
+const retryNotFound = (request_1, backoff_1, ...args_1) => __awaiter(void 0, [request_1, backoff_1, ...args_1], void 0, function* (request, backoff, retries = NOT_FOUND_RETRIES) {
+    try {
+        return yield request();
+    }
+    catch (error) {
+        if (retries === 0 || (error === null || error === void 0 ? void 0 : error.status) !== 404)
+            throw error;
+        yield new Promise(resolve => setTimeout(resolve, backoff));
+        return retryNotFound(request, backoff * 2, retries - 1);
+    }
+});
+const chunk = (annotations) => Array.from({ length: Math.ceil(annotations.length / CHUNK_SIZE) }, (_, i) => annotations.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE));
+const describeError = (error) => {
+    var _a, _b;
+    const message = error instanceof Error ? error.message : String(error);
+    const requestId = (_b = (_a = error === null || error === void 0 ? void 0 : error.response) === null || _a === void 0 ? void 0 : _a.headers) === null || _b === void 0 ? void 0 : _b["x-github-request-id"];
+    return requestId ? `${message} (GitHub request id ${requestId})` : message;
+};
 
 
 /***/ }),
@@ -44146,12 +44238,18 @@ module.exports = /*#__PURE__*/JSON.parse('{"application/1d-interleaved-parityfec
 /******/ 	if (typeof __nccwpck_require__ !== 'undefined') __nccwpck_require__.ab = __dirname + "/";
 /******/ 	
 /************************************************************************/
-/******/ 	
-/******/ 	// startup
-/******/ 	// Load entry module and return exports
-/******/ 	// This entry module is referenced by other modules so it can't be inlined
-/******/ 	var __webpack_exports__ = __nccwpck_require__(1730);
-/******/ 	module.exports = __webpack_exports__;
-/******/ 	
+var __webpack_exports__ = {};
+// This entry need to be wrapped in an IIFE because it need to be in strict mode.
+(() => {
+"use strict";
+var exports = __webpack_exports__;
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+const main_1 = __nccwpck_require__(1730);
+(0, main_1.run)();
+
+})();
+
+module.exports = __webpack_exports__;
 /******/ })()
 ;

@@ -31,7 +31,7 @@ jobs:
     # ...
 
     - name: Check Code Coverage
-      uses: devhub-tools/coverbot-action@v1
+      uses: devhub-tools/coverbot-action@v3.2.0
       with:
         format: elixir
         file: cover/excoveralls.json
@@ -73,7 +73,7 @@ For monorepos with multiple projects under one repository, run the action once p
 jobs:
   coverage-app:
     steps:
-      - uses: devhub-tools/coverbot-action@v1
+      - uses: devhub-tools/coverbot-action@v3.2.0
         with:
           format: elixir
           file: app/cover/excoveralls.json
@@ -84,7 +84,7 @@ jobs:
 
   coverage-web:
     steps:
-      - uses: devhub-tools/coverbot-action@v1
+      - uses: devhub-tools/coverbot-action@v3.2.0
         with:
           format: lcov
           file: web/coverage/lcov.info

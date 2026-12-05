@@ -15,7 +15,7 @@ export const getChangedFiles = async (
 
   return changedFiles
     .filter(file => file.status !== "removed")
-    .reduce(async (acc, file) => {
+    .reduce<Promise<ChangedFiles>>(async (acc, file) => {
       let patch
 
       if ("patch" in file && file.patch) {
@@ -30,6 +30,6 @@ export const getChangedFiles = async (
 
       const changedLines = patch.split("\n").filter(line => line.startsWith("+"))
 
-      return { ...(await acc), [file.filename]: changedLines } as ChangedFiles
-    }, {})
+      return { ...(await acc), [file.filename]: changedLines }
+    }, Promise.resolve({}))
 }

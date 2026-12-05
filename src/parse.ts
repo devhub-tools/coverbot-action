@@ -1,5 +1,8 @@
-import * as core from "@actions/core"
 import { ChangedFiles } from "./changed-files"
+import { parse as parseElixir } from "./parse/elixir"
+import { parse as parseGo } from "./parse/go"
+import { parse as parseLcov } from "./parse/lcov"
+import { parse as parseRuby } from "./parse/ruby"
 
 export type ParseResult = {
   covered: number
@@ -29,31 +32,31 @@ export type Result = ParseResult & {
 
 export type Parse = (file: string, changedFiles: ChangedFiles, subdirectory: string) => Promise<Result | void>
 
-export const parse = (
+export const parse = async (
   format: string,
   file: string,
   changedFiles: ChangedFiles,
   subdirectory: string
 ): Promise<Result> => {
-  let parseFunction
+  let parseFunction: Parse
 
   switch (format) {
     case "elixir":
-      parseFunction = require("./parse/elixir").parse
+      parseFunction = parseElixir
       break
     case "ruby":
-      parseFunction = require("./parse/ruby").parse
+      parseFunction = parseRuby
       break
     case "go":
-      parseFunction = require("./parse/go").parse
+      parseFunction = parseGo
       break
     case "lcov":
-      parseFunction = require("./parse/lcov").parse
+      parseFunction = parseLcov
       break
     default:
-      core.setFailed("Unsupported format: " + format)
-      return Promise.reject()
+      throw new Error(`Unsupported format: ${format}`)
   }
 
-  return parseFunction(file, changedFiles, subdirectory)
+  // lcov returns nothing once it has failed the step itself
+  return (await parseFunction(file, changedFiles, subdirectory)) as Result
 }

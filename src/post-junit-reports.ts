@@ -1,5 +1,5 @@
 import * as core from "@actions/core"
-import axios, { AxiosResponse } from "axios"
+import axios from "axios"
 import fs from "fs"
 import path from "path"
 
@@ -26,7 +26,7 @@ export const postJUnitReports = async (domain: String, repoOwner: String, repo: 
       core.info(`Uploading file ${file}`)
 
       try {
-        const res = axios.post(
+        await axios.post(
           `https://${domain}/api/v1/coverbot/junit/${repoOwner}/${repo}/${sha}`,
           {
             junit_xml: fs.createReadStream(filePath),
@@ -39,7 +39,7 @@ export const postJUnitReports = async (domain: String, repoOwner: String, repo: 
         uploadedFilesNumber++
 
         core.info(`File ${file} uploaded successfully`)
-      } catch (error) {
+      } catch {
         core.error(`Error uploading file ${file}`)
       }
     }

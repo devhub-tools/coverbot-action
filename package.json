@@ -1,14 +1,14 @@
 {
   "name": "coverbot-action",
-  "version": "1.0.0",
+  "version": "3.2.0",
   "private": true,
   "description": "Action for parsing code coverage for Coverbot.",
-  "main": "src/main.ts",
+  "main": "src/index.ts",
   "scripts": {
-    "build": "ncc build src/main.ts -o dist",
+    "build": "ncc build src/index.ts -o dist",
     "format-check": "prettier --check '**/*.ts'",
     "format": "prettier --write '**/*.ts'",
-    "lint": "eslint src/**/*.ts",
+    "lint": "eslint 'src/**/*.ts'",
     "test": "jest"
   },
   "repository": {

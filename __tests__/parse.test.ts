@@ -106,6 +106,32 @@ test("lcov", async () => {
   })
 })
 
+test("lcov patch coverage counts a changed file listed before others", async () => {
+  const { coveredForPatch, relevantForPatch, patchPercentage } = await parse(
+    "lcov",
+    "./example_coverage_files/lcov.info",
+    { "src/utils/time_utils.rs": [] },
+    ""
+  )
+
+  expect(coveredForPatch).toBe(4)
+  expect(relevantForPatch).toBe(10)
+  expect(patchPercentage).toBe("40.00")
+})
+
+test("lcov patch coverage adds up every changed file", async () => {
+  const { coveredForPatch, relevantForPatch, patchPercentage } = await parse(
+    "lcov",
+    "./example_coverage_files/lcov.info",
+    { "src/utils/time_utils.rs": [], "src/events/windows_events_structs.rs": [] },
+    ""
+  )
+
+  expect(coveredForPatch).toBe(48)
+  expect(relevantForPatch).toBe(54)
+  expect(patchPercentage).toBe("88.89")
+})
+
 test("ruby - simplecov", async () => {
   const { covered, coveredForPatch, relevant, relevantForPatch, percentage, patchPercentage, files } = await parse(
     "ruby",
@@ -129,4 +155,10 @@ test("ruby - simplecov", async () => {
     "4": false,
     "5": false,
   })
+})
+
+test("unsupported format", async () => {
+  await expect(parse("cobertura", "./example_coverage_files/lcov.info", {}, "")).rejects.toThrow(
+    "Unsupported format: cobertura"
+  )
 })

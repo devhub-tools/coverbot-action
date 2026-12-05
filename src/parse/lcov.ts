@@ -53,8 +53,8 @@ export const parse: Parse = async (coverageFile, changedFiles, subdirectory) => 
         return {
           covered: file.lines.hit + acc.covered,
           relevant: file.lines.found + acc.relevant,
-          coveredForPatch,
-          relevantForPatch,
+          coveredForPatch: coveredForPatch + acc.coveredForPatch,
+          relevantForPatch: relevantForPatch + acc.relevantForPatch,
           annotations: annotations.concat(acc.annotations),
           files: { ...acc.files, [fileName]: coveredLines },
         } as ParseResult

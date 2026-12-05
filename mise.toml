@@ -1,0 +1,4 @@
+# The action runs on node24 (action.yaml), and its bundle is built on this Node so the
+# monorepo's Node 26 never builds it. The monorepo's scripts/ci*.sh read it.
+[tools]
+node = "24.4.0"
